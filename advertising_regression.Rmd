@@ -1,0 +1,67 @@
+---
+title: "Advertisement Regression"
+author: "Sean Havas"
+date: "2025-09-28"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+The following dataset has 200 rows that contain information about advertising budgets. Each row contains an ID column for reference, the amount spent for TV, Radio, and Newspaper per $1,000, and an output column for Sales.
+
+```{r}
+library(tidyverse)
+
+df_raw <- read_csv("Advertising Budget and Sales.csv")
+
+df <- df_raw %>%
+  rename(
+    ID = `...1`,
+    TV = `TV Ad Budget ($)`,
+    Radio = `Radio Ad Budget ($)`,
+    Newspaper = `Newspaper Ad Budget ($)`,
+    Sales = `Sales ($)`
+  ) # Renaming columns for clarity
+
+head(df)
+tail(df)
+
+df_train <- df %>% slice(1:150) # Selecting the first 150 rows for training data
+df_test <- df %>% slice(151:200) # Selecting the last 50 rows for testing
+```
+
+The following is training the Linear Regression Model
+
+```{r}
+full_model <- lm(Sales ~ TV + Radio + Newspaper, data = df_train)
+summary(full_model)
+
+step_model <- step(full_model, direction = "both")
+formula(step_model)
+summary(step_model)
+```
+
+Using step() in both directions on the training set, Newspaper did not improve the model (p = 0.836), so the final model I will use is Sales ~ TV + Radio.
+
+The following is running the model against the test data.
+
+```{r}
+pred_test <- predict(step_model, newdata = df_test)
+test_mse  <- mean((pred_test - df_test$Sales)^2)
+test_mse
+
+df_test[["Predicted"]] <- predict(step_model, newdata = df_test) # Adding a column in the test data for comparison
+
+head(df_test)
+tail(df_test)
+
+ggplot(df_test, aes(x = Sales, y = Predicted)) +
+  geom_point() +
+  labs(title = "Actual vs Predicted",
+       x = "Actual Sales",
+       y = "Predicted Sales")
+```
+
+Conclusion: The final model uses TV and Radio spending to predict sales. Newspaper spending didn’t improve the model once TV and Radio were included. On the test data, the predictions were close to the real values.
